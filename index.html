@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="FamilienPlaner">
+<meta name="theme-color" content="#BA7517">
+<title>Familien-Planer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --amber: #BA7517; --amber-l: #FAEEDA; --amber-d: #633806;
+    --gray:  #444441; --gray-l:  #D3D1C7; --gray-d:  #2C2C2A;
+    --green: #639922; --green-l: #EAF3DE; --green-d: #27500A;
+    --pink:  #D4537E; --pink-l:  #FBEAF0; --pink-d:  #72243E;
+    --bg: #ffffff; --bg2: #f7f6f3; --bg3: #f0efe9;
+    --text: #1a1a18; --text2: #6b6a66; --text3: #a09e98;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+    --radius: 10px; --radius-lg: 14px;
+    --header-h: 56px; --tab-h: 60px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1b18; --bg2: #252420; --bg3: #2e2c28;
+      --text: #f0efe9; --text2: #9e9c96; --text3: #6b6a66;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+      --amber-l: #3a2a08; --gray-l: #2a2a28; --green-l: #1a2a0a; --pink-l: #2a1020;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; font-family: -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); }
+  #app { display: flex; flex-direction: column; height: 100%; height: 100dvh; }
+
+  /* Header */
+  .header { background: var(--amber); color: #fff; height: var(--header-h); display: flex; align-items: center; padding: 0 16px; gap: 10px; flex-shrink: 0; }
+  .header h1 { font-size: 18px; font-weight: 600; flex: 1; }
+  .header-icon { font-size: 22px; }
+
+  /* Content */
+  .content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px; padding-bottom: calc(var(--tab-h) + 12px); }
+
+  /* Bottom tabs */
+  .tabs { height: var(--tab-h); background: var(--bg); border-top: 1px solid var(--border); display: flex; flex-shrink: 0; }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; border: none; background: none; color: var(--text2); font-size: 10px; font-weight: 500; transition: color 0.15s; padding-bottom: env(safe-area-inset-bottom, 0); }
+  .tab.active { color: var(--amber); }
+  .tab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Member filter */
+  .members-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .badge { display: flex; align-items: center; gap: 5px; padding: 5px 10px 5px 5px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: 2px solid transparent; transition: all 0.15s; }
+  .badge.active { border-color: currentColor; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; flex-shrink: 0; }
+
+  /* Calendar */
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .cal-month { font-size: 17px; font-weight: 700; }
+  .nav-btn { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .nav-btn svg { width: 18px; height: 18px; stroke: var(--text); fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cal-dn { text-align: center; font-size: 11px; font-weight: 600; color: var(--text3); padding: 4px 0; }
+  .cal-day { min-height: 64px; border: 1px solid var(--border); border-radius: 8px; padding: 3px; cursor: pointer; transition: background 0.1s; overflow: hidden; }
+  .cal-day:active { background: var(--bg3); }
+  .cal-day.today { border-color: var(--amber); }
+  .cal-day.other { opacity: 0.35; }
+  .dn { font-size: 11px; font-weight: 600; color: var(--text2); margin-bottom: 2px; }
+  .cal-day.today .dn { color: var(--amber); }
+  .ev { font-size: 10px; padding: 1px 4px; border-radius: 3px; margin-bottom: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.4; }
+
+  /* FAB */
+  .fab { position: fixed; right: 18px; bottom: calc(var(--tab-h) + 14px); width: 52px; height: 52px; border-radius: 50%; background: var(--amber); color: #fff; border: none; font-size: 26px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(186,117,23,0.4); z-index: 50; transition: transform 0.1s; }
+  .fab:active { transform: scale(0.94); }
+
+  /* Lists */
+  .inline-add { display: flex; gap: 8px; margin-bottom: 14px; }
+  .inline-add input { flex: 1; padding: 10px 12px; border: 1px solid var(--border2); border-radius: var(--radius); font-size: 15px; background: var(--bg); color: var(--text); outline: none; }
+  .inline-add input:focus { border-color: var(--amber); }
+  .inline-add select { padding: 10px 8px; border: 1px solid var(--border2); border-radius: var(--radius); font-size: 14px; background: var(--bg); color: var(--text); outline: none; }
+  .inline-add .add-btn { background: var(--amber); color: #fff; border: none; border-radius: var(--radius); width: 42px; height: 42px; font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .list-group { margin-bottom: 16px; }
+  .list-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .list-item { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 4px; background: var(--bg); }
+  .list-item input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--amber); cursor: pointer; }
+  .item-text { flex: 1; font-size: 14px; color: var(--text); }
+  .list-item.done .item-text { text-decoration: line-through; color: var(--text3); }
+  .item-who { font-size: 12px; color: var(--text2); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .del { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 20px; line-height: 1; padding: 0 2px; }
+  .del:active { color: var(--text); }
+
+  /* Modal */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; align-items: flex-end; justify-content: center; }
+  .overlay.open { display: flex; }
+  .sheet { background: var(--bg); border-radius: 20px 20px 0 0; width: 100%; max-height: 90dvh; overflow-y: auto; padding: 0 16px calc(env(safe-area-inset-bottom,0px) + 20px); }
+  .sheet-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 2px; margin: 12px auto 16px; }
+  .sheet h3 { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--text2); display: block; margin-bottom: 5px; }
+  .field input, .field select, .field textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--border2); border-radius: var(--radius); font-size: 15px; background: var(--bg); color: var(--text); outline: none; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--amber); }
+  .field textarea { height: 72px; resize: none; }
+  .sheet-actions { display: flex; gap: 10px; margin-top: 6px; }
+  .btn-save { flex: 1; background: var(--amber); color: #fff; border: none; border-radius: var(--radius); padding: 13px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .btn-cancel { background: var(--bg2); color: var(--text); border: none; border-radius: var(--radius); padding: 13px 18px; font-size: 15px; cursor: pointer; }
+
+  /* Settings */
+  .member-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .mcard { background: var(--bg2); border-radius: var(--radius-lg); padding: 12px; display: flex; align-items: center; gap: 10px; }
+  .mcard .av { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff; flex-shrink: 0; }
+  .mcard .mn { font-size: 14px; font-weight: 600; color: var(--text); }
+  .mcard .mr { font-size: 12px; color: var(--text2); }
+  .add-member-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px; border: 1.5px dashed var(--border2); border-radius: var(--radius-lg); background: none; color: var(--text2); font-size: 15px; cursor: pointer; }
+
+  /* Empty state */
+  .empty { text-align: center; color: var(--text3); font-size: 14px; padding: 32px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <span class="header-icon">📅</span>
+    <h1>Familien-Planer</h1>
+  </div>
+
+  <div class="content">
+    <div id="s-kalender" class="section active"></div>
+    <div id="s-einkauf" class="section"></div>
+    <div id="s-aufgaben" class="section"></div>
+    <div id="s-familie" class="section"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('kalender',this)" aria-label="Kalender">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Kalender
+    </button>
+    <button class="tab" onclick="showTab('einkauf',this)" aria-label="Einkauf">
+      <svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      Einkauf
+    </button>
+    <button class="tab" onclick="showTab('aufgaben',this)" aria-label="Aufgaben">
+      <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Aufgaben
+    </button>
+    <button class="tab" onclick="showTab('familie',this)" aria-label="Familie">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Familie
+    </button>
+  </div>
+</div>
+
+<!-- Event Modal -->
+<div class="overlay" id="evModal">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3>Neuer Termin</h3>
+    <div class="field"><label>Titel</label><input type="text" id="evTitle" placeholder="z.B. Zahnarzt"></div>
+    <div class="field"><label>Datum</label><input type="date" id="evDate"></div>
+    <div class="field"><label>Uhrzeit</label><input type="time" id="evTime"></div>
+    <div class="field"><label>Für wen</label><select id="evWho"></select></div>
+    <div class="field"><label>Wiederholung</label>
+      <select id="evRepeat">
+        <option value="">Einmalig</option>
+        <option value="weekly">Wöchentlich</option>
+        <option value="monthly">Monatlich</option>
+        <option value="yearly">Jährlich</option>
+      </select>
+    </div>
+    <div class="field"><label>Notiz</label><textarea id="evNote" placeholder="Optional..."></textarea></div>
+    <div class="sheet-actions">
+      <button class="btn-cancel" onclick="closeModal('evModal')">Abbrechen</button>
+      <button class="btn-save" onclick="saveEvent()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Member Modal -->
+<div class="overlay" id="memModal">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3>Mitglied hinzufügen</h3>
+    <div class="field"><label>Name</label><input type="text" id="memName" placeholder="z.B. Oma"></div>
+    <div class="field"><label>Rolle</label><input type="text" id="memRole" placeholder="z.B. Großelternteil"></div>
+    <div class="field"><label>Farbe</label>
+      <select id="memColor">
+        <option value="amber">Gelb</option>
+        <option value="gray">Schwarz</option>
+        <option value="green">Grün</option>
+        <option value="pink">Pink</option>
+      </select>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-cancel" onclick="closeModal('memModal')">Abbrechen</button>
+      <button class="btn-save" onclick="saveMember()">Hinzufügen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = {
+  amber: { main:'#BA7517', light:'#FAEEDA' },
+  gray:  { main:'#444441', light:'#D3D1C7' },
+  green: { main:'#639922', light:'#EAF3DE' },
+  pink:  { main:'#D4537E', light:'#FBEAF0' },
+};
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('familienplaner');
+    if (s) return JSON.parse(s);
+  } catch(e) {}
+  return {
+    members: [
+      { id:1, name:'Mama',   role:'Elternteil', colorKey:'amber' },
+      { id:2, name:'Papa',   role:'Elternteil', colorKey:'gray'  },
+      { id:3, name:'Niklas', role:'Kind',        colorKey:'green' },
+      { id:4, name:'Sarah',  role:'Kind',        colorKey:'pink'  },
+    ],
+    events: [
+      { id:1, title:'Elternabend',     date:'2026-05-28', time:'19:00', memberId:1, repeat:'',      note:'' },
+      { id:2, title:'Fußballtraining', date:'2026-05-29', time:'16:00', memberId:3, repeat:'weekly', note:'' },
+      { id:3, title:'Zahnarzt',        date:'2026-06-03', time:'10:00', memberId:4, repeat:'',       note:'' },
+      { id:4, title:'Tanzkurs',        date:'2026-05-30', time:'15:00', memberId:2, repeat:'weekly', note:'' },
+    ],
+    shopping: [
+      { id:1, text:'Milch', memberId:1, done:false },
+      { id:2, text:'Brot',  memberId:2, done:false },
+      { id:3, text:'Äpfel', memberId:1, done:true  },
+    ],
+    tasks: [
+      { id:1, text:'Zimmer aufräumen',         memberId:3, done:false },
+      { id:2, text:'Geschirrspüler ausräumen',  memberId:4, done:false },
+      { id:3, text:'Auto waschen',             memberId:2, done:true  },
+    ],
+    activeMembers: [1,2,3,4],
+    year: 2026, month: 4,
+    nextId: 20
+  };
+}
+
+let S = loadState();
+function save() { try { localStorage.setItem('familienplaner', JSON.stringify(S)); } catch(e){} }
+function getMember(id) { return S.members.find(m=>m.id===id) || S.members[0]; }
+function color(m, k) { return COLORS[m.colorKey]?.[k] || '#888'; }
+function initials(n) { return n.slice(0,2).toUpperCase(); }
+const DAYS = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+let currentTab = 'kalender';
+function showTab(t, btn) {
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s-'+t).classList.add('active');
+  btn.classList.add('active');
+  currentTab = t;
+  removeFab();
+  if (t==='kalender')  renderKalender();
+  if (t==='einkauf')   renderEinkauf();
+  if (t==='aufgaben')  renderAufgaben();
+  if (t==='familie')   renderFamilie();
+}
+
+function removeFab() { const f=document.getElementById('fab'); if(f) f.remove(); }
+function addFab(onclick) {
+  removeFab();
+  const b = document.createElement('button');
+  b.id = 'fab'; b.className = 'fab'; b.innerHTML = '+'; b.setAttribute('aria-label','Hinzufügen');
+  b.onclick = onclick;
+  document.body.appendChild(b);
+}
+
+// KALENDER
+function eventsOn(dateStr) {
+  const d = new Date(dateStr);
+  return S.events.filter(e => {
+    if (!S.activeMembers.includes(e.memberId)) return false;
+    if (e.date === dateStr) return true;
+    if (!e.repeat) return false;
+    const ed = new Date(e.date);
+    if (e.repeat==='weekly') { const diff=(d-ed)/86400000; return diff>0&&diff%7===0; }
+    if (e.repeat==='monthly') return d.getDate()===ed.getDate()&&d>ed;
+    if (e.repeat==='yearly') return d.getDate()===ed.getDate()&&d.getMonth()===ed.getMonth()&&d>ed;
+    return false;
+  });
+}
+
+function renderKalender() {
+  const y=S.year, m=S.month;
+  const today=new Date();
+  const firstDay=(new Date(y,m,1).getDay()+6)%7;
+  let html = '<div class="members-row">';
+  S.members.forEach(mem => {
+    const active = S.activeMembers.includes(mem.id);
+    html += `<div class="badge ${active?'active':''}" style="background:${color(mem,'light')};color:${color(mem,'main')}" onclick="toggleMember(${mem.id})">
+      <div class="avatar" style="background:${color(mem,'main')}">${initials(mem.name)}</div>${mem.name}</div>`;
+  });
+  html += `</div>
+  <div class="cal-nav">
+    <button class="nav-btn" onclick="chMonth(-1)" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+    <span class="cal-month">${MONTHS[m]} ${y}</span>
+    <button class="nav-btn" onclick="chMonth(1)" aria-label="Nächster Monat"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+  </div>
+  <div class="cal-grid">`;
+  DAYS.forEach(d => html += `<div class="cal-dn">${d}</div>`);
+  const start = new Date(y,m,1-firstDay);
+  for (let i=0;i<42;i++) {
+    const cur = new Date(start); cur.setDate(start.getDate()+i);
+    const ds = cur.toISOString().split('T')[0];
+    const isToday = cur.toDateString()===today.toDateString();
+    const other = cur.getMonth()!==m;
+    const evs = eventsOn(ds).slice(0,2).map(e=>{
+      const mem=getMember(e.memberId);
+      return `<div class="ev" style="background:${color(mem,'light')};color:${color(mem,'main')}">${e.title}</div>`;
+    }).join('');
+    html += `<div class="cal-day${isToday?' today':''}${other?' other':''}" onclick="openEvModal('${ds}')"><div class="dn">${cur.getDate()}</div>${evs}</div>`;
+  }
+  html += '</div>';
+  document.getElementById('s-kalender').innerHTML = html;
+  addFab(() => openEvModal(''));
+}
+
+function toggleMember(id) {
+  const idx = S.activeMembers.indexOf(id);
+  if (idx>=0) S.activeMembers.splice(idx,1); else S.activeMembers.push(id);
+  save(); renderKalender();
+}
+function chMonth(d) {
+  S.month+=d;
+  if(S.month>11){S.month=0;S.year++;}
+  if(S.month<0){S.month=11;S.year--;}
+  save(); renderKalender();
+}
+
+function openEvModal(date) {
+  const sel=document.getElementById('evWho');
+  sel.innerHTML=S.members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');
+  document.getElementById('evDate').value = date || new Date().toISOString().split('T')[0];
+  document.getElementById('evTitle').value='';
+  document.getElementById('evTime').value='';
+  document.getElementById('evNote').value='';
+  document.getElementById('evRepeat').value='';
+  document.getElementById('evModal').classList.add('open');
+}
+function saveEvent() {
+  const title=document.getElementById('evTitle').value.trim();
+  if(!title) return;
+  S.events.push({id:S.nextId++,title,date:document.getElementById('evDate').value,
+    time:document.getElementById('evTime').value,memberId:parseInt(document.getElementById('evWho').value),
+    repeat:document.getElementById('evRepeat').value,note:document.getElementById('evNote').value});
+  save(); closeModal('evModal'); renderKalender();
+}
+
+// EINKAUF
+function renderEinkauf() {
+  const open=S.shopping.filter(i=>!i.done), done=S.shopping.filter(i=>i.done);
+  let html=`<div class="inline-add">
+    <input type="text" id="shopIn" placeholder="Artikel..." onkeydown="if(event.key==='Enter')addShop()">
+    <select id="shopWho">${S.members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select>
+    <button class="add-btn" onclick="addShop()">+</button>
+  </div>`;
+  if(open.length) html+=`<div class="list-group"><div class="list-label">Noch zu kaufen</div>${open.map(shopRow).join('')}</div>`;
+  if(done.length) html+=`<div class="list-group"><div class="list-label">Erledigt</div>${done.map(shopRow).join('')}</div>`;
+  if(!open.length&&!done.length) html+='<div class="empty">Noch nichts auf der Liste.</div>';
+  document.getElementById('s-einkauf').innerHTML=html;
+}
+function shopRow(i) {
+  const m=getMember(i.memberId);
+  return `<div class="list-item${i.done?' done':''}">
+    <input type="checkbox" ${i.done?'checked':''} onchange="toggleShop(${i.id})">
+    <div class="dot" style="background:${color(m,'main')}"></div>
+    <span class="item-text">${i.text}</span>
+    <span class="item-who">${m.name}</span>
+    <button class="del" onclick="delShop(${i.id})" aria-label="Löschen">×</button>
+  </div>`;
+}
+function addShop() {
+  const v=document.getElementById('shopIn').value.trim(); if(!v) return;
+  S.shopping.push({id:S.nextId++,text:v,memberId:parseInt(document.getElementById('shopWho').value),done:false});
+  save(); renderEinkauf();
+}
+function toggleShop(id){const i=S.shopping.find(x=>x.id===id);if(i){i.done=!i.done;save();renderEinkauf();}}
+function delShop(id){S.shopping=S.shopping.filter(x=>x.id!==id);save();renderEinkauf();}
+
+// AUFGABEN
+function renderAufgaben() {
+  const open=S.tasks.filter(i=>!i.done), done=S.tasks.filter(i=>i.done);
+  let html=`<div class="inline-add">
+    <input type="text" id="taskIn" placeholder="Aufgabe..." onkeydown="if(event.key==='Enter')addTask()">
+    <select id="taskWho">${S.members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select>
+    <button class="add-btn" onclick="addTask()">+</button>
+  </div>`;
+  if(open.length) html+=`<div class="list-group"><div class="list-label">Offen</div>${open.map(taskRow).join('')}</div>`;
+  if(done.length) html+=`<div class="list-group"><div class="list-label">Erledigt</div>${done.map(taskRow).join('')}</div>`;
+  if(!open.length&&!done.length) html+='<div class="empty">Keine Aufgaben vorhanden.</div>';
+  document.getElementById('s-aufgaben').innerHTML=html;
+}
+function taskRow(i) {
+  const m=getMember(i.memberId);
+  return `<div class="list-item${i.done?' done':''}">
+    <input type="checkbox" ${i.done?'checked':''} onchange="toggleTask(${i.id})">
+    <div class="dot" style="background:${color(m,'main')}"></div>
+    <span class="item-text">${i.text}</span>
+    <span class="item-who">${m.name}</span>
+    <button class="del" onclick="delTask(${i.id})" aria-label="Löschen">×</button>
+  </div>`;
+}
+function addTask() {
+  const v=document.getElementById('taskIn').value.trim(); if(!v) return;
+  S.tasks.push({id:S.nextId++,text:v,memberId:parseInt(document.getElementById('taskWho').value),done:false});
+  save(); renderAufgaben();
+}
+function toggleTask(id){const i=S.tasks.find(x=>x.id===id);if(i){i.done=!i.done;save();renderAufgaben();}}
+function delTask(id){S.tasks=S.tasks.filter(x=>x.id!==id);save();renderAufgaben();}
+
+// FAMILIE
+function renderFamilie() {
+  let html='<div class="member-cards">';
+  S.members.forEach(m=>{
+    html+=`<div class="mcard">
+      <div class="av" style="background:${color(m,'main')}">${initials(m.name)}</div>
+      <div><div class="mn">${m.name}</div><div class="mr">${m.role}</div></div>
+    </div>`;
+  });
+  html+=`</div><button class="add-member-btn" onclick="openMemModal()">+ Mitglied hinzufügen</button>`;
+  document.getElementById('s-familie').innerHTML=html;
+}
+function openMemModal(){document.getElementById('memName').value='';document.getElementById('memRole').value='';document.getElementById('memModal').classList.add('open');}
+function saveMember(){
+  const name=document.getElementById('memName').value.trim(); if(!name) return;
+  S.members.push({id:S.nextId++,name,role:document.getElementById('memRole').value||'Mitglied',colorKey:document.getElementById('memColor').value});
+  S.activeMembers.push(S.nextId-1);
+  save(); closeModal('memModal'); renderFamilie();
+}
+
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+// Service Worker
+if('serviceWorker' in navigator) {
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+
+renderKalender();
+addFab(() => openEvModal(''));
+</script>
+</body>
+</html>
